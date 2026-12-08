@@ -26,7 +26,10 @@ case "$action" in
     bpftool cgroup show "$CGROUP"
     ;;
   run)
-    need_root; [[ $# -ge 2 ]] || { echo 'Usage: foxgate run COMMAND [ARG...]' >&2; exit 2; }; shift; attached foxgate_egress && attached foxgate_ingress || { echo 'FoxGate is not fully attached.' >&2; exit 1; }
+    need_root; [[ $# -ge 2 ]] || { echo 'Usage: foxgate run COMMAND [ARG...]' >&2; exit 2; }; shift
+    if ! attached foxgate_egress || ! attached foxgate_ingress; then
+      echo 'FoxGate is not fully attached.' >&2; exit 1
+    fi
     printf '%s\n' "$$" > "$CGROUP/cgroup.procs"
     user=${SUDO_USER:-root}
     if [[ $user == root ]]; then exec "$@"; else exec runuser -u "$user" -- "$@"; fi
