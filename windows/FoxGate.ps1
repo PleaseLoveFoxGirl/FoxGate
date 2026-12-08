@@ -40,6 +40,7 @@ foreach ($direction in @('Inbound', 'Outbound')) {
         New-NetFirewallRule -DisplayName $display -Group 'FoxGate' -Description "FoxGate application isolation for $normalized" -Program $normalized -Direction $direction -Action Block -Enabled True -Profile Any -Protocol Any -InterfaceType Any -LocalAddress Any -RemoteAddress Any -Confirm:$false | Out-Null
     }
 }
+if ($WhatIfPreference) { [pscustomobject]@{ Program = $fullPath; Isolated = $false; WhatIf = $true; Rules = $names }; return }
 $rules = Get-Rules
 if ($rules.Count -ne 2 -or @($rules | Where-Object { -not [bool]$_.Enabled -or $_.Action -ne 'Block' }).Count -ne 0) { throw 'FoxGate verification failed: expected two enabled block rules.' }
 [pscustomobject]@{ Program = $fullPath; Isolated = $true; Rules = @($rules.DisplayName) }

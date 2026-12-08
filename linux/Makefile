@@ -8,8 +8,8 @@ foxgate.bpf.o: foxgate.bpf.c
 	$(BPF_CC) -target bpf $(CFLAGS) -c $< -o $@
 check: all
 	bash -n foxgate
-	readelf -S foxgate.bpf.o | grep -q 'cgroup_skb/egress'
-	readelf -S foxgate.bpf.o | grep -q 'cgroup_skb/ingress'
+	readelf -SW foxgate.bpf.o | grep -q 'cgroup_skb/egress'
+	readelf -SW foxgate.bpf.o | grep -q 'cgroup_skb/ingress'
 install: all
 	install -D -m 0755 foxgate $(DESTDIR)$(PREFIX)/sbin/foxgate
 	install -D -m 0644 foxgate.bpf.o $(DESTDIR)$(PREFIX)/lib/foxgate/foxgate.bpf.o
