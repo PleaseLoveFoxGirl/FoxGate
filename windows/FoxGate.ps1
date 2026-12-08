@@ -18,18 +18,18 @@ function Assert-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run FoxGate from an elevated Administrator PowerShell.' }
 }
-function Get-Rules { @(Get-NetFirewallRule -DisplayName $names -ErrorAction SilentlyContinue) }
+function Get-Rules { return ,@(Get-NetFirewallRule -DisplayName $names -ErrorAction SilentlyContinue) }
 if ($Action -eq 'Status') {
     $rules = Get-Rules
-    if ($rules.Count -eq 0) { [pscustomobject]@{ Program = $fullPath; Isolated = $false; Rules = @() }; exit 0 }
+    if ($rules.Count -eq 0) { [pscustomobject]@{ Program = $fullPath; Isolated = $false; Rules = @() }; return }
     $result = foreach ($rule in $rules) { $app = Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $rule; [pscustomobject]@{ Name = $rule.DisplayName; Enabled = [bool]$rule.Enabled; Direction = [string]$rule.Direction; Action = [string]$rule.Action; Profile = [string]$rule.Profile; Program = $app.Program } }
-    [pscustomobject]@{ Program = $fullPath; Isolated = ($rules.Count -eq 2); Rules = @($result) }; exit 0
+    [pscustomobject]@{ Program = $fullPath; Isolated = ($rules.Count -eq 2); Rules = @($result) }; return
 }
 Assert-Administrator
 Import-Module NetSecurity
 if ($Action -eq 'Remove') {
     foreach ($rule in Get-Rules) { if ($PSCmdlet.ShouldProcess($rule.DisplayName, 'Remove FoxGate firewall rule')) { Remove-NetFirewallRule -DisplayName $rule.DisplayName -Confirm:$false } }
-    exit 0
+    return
 }
 foreach ($direction in @('Inbound', 'Outbound')) {
     $display = "$prefix-$direction"

@@ -1,4 +1,4 @@
-#include <linux/bpf.h>
+struct __sk_buff;
 
 #define SEC(name) __attribute__((section(name), used))
 
