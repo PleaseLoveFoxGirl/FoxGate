@@ -56,3 +56,13 @@ eBPF 只覆盖 IP 数据包，不阻止文件、剪贴板、打印、共享内�
 ## 许可证
 
 项目脚本与 C 源码采用 MIT。BPF 对象声明 GPL 许可证字符串以满足内核生态约定；clang、bpftool、Windows WFP 和系统工具均不是 FoxGate 自研成果。
+
+
+## Maintenance log
+
+### 2026-12-19 — cgroup removal process check
+
+- Changed `foxgate remove` to inspect the contents of `cgroup.procs` instead of using `test -s`. cgroupfs pseudo-files can report a zero stat size even while reads return process IDs, so the old check could fail to refuse removal for a populated cgroup and proceed to detach the ingress/egress programs.
+- Added a source-level regression check and wired it into `make check`.
+- Validation actually run for this maintenance change: source review only. No shell test, BPF compilation, or live cgroup operation was run in this environment.
+- Remaining risks: the regression script has not yet been executed; behavior still needs validation on a Linux host with cgroup v2 and bpffs. This change does not establish complete isolation, safe remote deployment, or protection for non-IP IPC.
