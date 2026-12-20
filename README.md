@@ -56,3 +56,12 @@ eBPF 只覆盖 IP 数据包，不阻止文件、剪贴板、打印、共享内�
 ## 许可证
 
 项目脚本与 C 源码采用 MIT。BPF 对象声明 GPL 许可证字符串以满足内核生态约定；clang、bpftool、Windows WFP 和系统工具均不是 FoxGate 自研成果。
+
+## Maintenance log
+
+### 2026-12-20 — fail-closed cgroup removal check
+
+- Replaced the cgroup process-list check with an explicit `cat` read and a separate non-empty check. If the read fails, `foxgate remove` now exits before detaching either cgroup program instead of potentially treating an unreadable process list as empty.
+- Updated the source-level regression check to assert both fail-closed read handling and refusal when the process list is non-empty.
+- Validation: the earlier PR revision's GitHub Actions run completed successfully on 2026-12-20. Its Linux job ran `make check && shellcheck foxgate`; its Windows job completed its PowerShell parsing and Status/WhatIf step. The additional fail-closed change in this commit has not yet had its own CI result at the time of this entry.
+- Remaining risks: the regression check is source-level rather than a live cgroup integration test. No real cgroup v2/bpffs install/remove cycle or remote recovery scenario was run. This change does not establish complete isolation or protection for non-IP IPC.

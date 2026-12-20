@@ -8,6 +8,7 @@ foxgate.bpf.o: foxgate.bpf.c
 	$(BPF_CC) -target bpf $(CFLAGS) -c $< -o $@
 check: all
 	bash -n foxgate
+	bash tests/test-cgroup-population-check.sh
 	readelf -SW foxgate.bpf.o | grep -q 'cgroup_skb/egress'
 	readelf -SW foxgate.bpf.o | grep -q 'cgroup_skb/ingress'
 install: all
