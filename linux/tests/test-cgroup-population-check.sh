@@ -3,16 +3,19 @@ set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/foxgate"
 
-# cgroupfs pseudo-files report st_size=0 even when reads return process IDs.
-# Keep this source-level regression assertion so a future change cannot
-# reintroduce a size-based emptiness check.
+# A cgroup pseudo-file must be read, not tested by stat size.
 if grep -Eq '\[\[ -s \$CGROUP/cgroup\.procs \]\]' "$script"; then
     echo "foxgate remove must not use file size to detect cgroup processes" >&2
     exit 1
 fi
 
-grep -Fq '[[ -n $(<"$CGROUP/cgroup.procs") ]]' "$script" || {
-    echo "foxgate remove must inspect cgroup.procs contents" >&2
+# A failed read must stop removal rather than being interpreted as an empty list.
+grep -Fq 'if ! processes=$(cat -- "$CGROUP/cgroup.procs"); then' "$script" || {
+    echo "foxgate remove must fail closed when cgroup.procs cannot be read" >&2
+    exit 1
+}
+grep -Fq 'if [[ -n $processes ]]; then' "$script" || {
+    echo "foxgate remove must refuse to detach while processes remain" >&2
     exit 1
 }
 
