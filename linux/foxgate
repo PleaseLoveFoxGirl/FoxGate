@@ -36,9 +36,15 @@ case "$action" in
     ;;
   remove)
     need_root; need_tools
-    # cgroupfs pseudo-files report st_size=0 even when cgroup.procs contains PIDs.
-    # Inspect the contents, not the stat size, before detaching isolation.
-    if [[ -n $(<"$CGROUP/cgroup.procs") ]]; then echo 'Refusing to remove isolation while processes remain in the cgroup.' >&2; exit 1; fi
+    # Fail closed if cgroup.procs cannot be read; never detach on an unknown state.
+    if ! processes=$(cat -- "$CGROUP/cgroup.procs"); then
+      echo 'Cannot inspect cgroup processes; refusing to remove isolation.' >&2
+      exit 1
+    fi
+    if [[ -n $processes ]]; then
+      echo 'Refusing to remove isolation while processes remain in the cgroup.' >&2
+      exit 1
+    fi
     attached foxgate_egress && bpftool cgroup detach "$CGROUP" egress pinned "$PIN/foxgate_egress"
     attached foxgate_ingress && bpftool cgroup detach "$CGROUP" ingress pinned "$PIN/foxgate_ingress"
     rm -f "$PIN/foxgate_egress" "$PIN/foxgate_ingress"
