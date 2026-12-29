@@ -7,15 +7,15 @@ FoxGate 是可选的应用网络隔离组件。Windows 使用系统 Windows Filt
 需要 Windows PowerShell 5.1+、NetSecurity 模块及管理员权限。保持 Windows Defender Firewall 服务启用。
 
 ```powershell
-# 先预览，不写规则
-.\windows\FoxGate.ps1 -Action Install -Program 'C:\FoxOffice\FoxOffice.exe' -WhatIf
-# 显式安装两个持久阻断规则
-.\windows\FoxGate.ps1 -Action Install -Program 'C:\FoxOffice\FoxOffice.exe'
-.\windows\FoxGate.ps1 -Action Status -Program 'C:\FoxOffice\FoxOffice.exe'
-.\windows\FoxGate.ps1 -Action Remove -Program 'C:\FoxOffice\FoxOffice.exe'
+.\\windows\\FoxGate.ps1 -Action Install -Program 'C:\\FoxOffice\\FoxOffice.exe' -WhatIf
+.\\windows\\FoxGate.ps1 -Action Install -Program 'C:\\FoxOffice\\FoxOffice.exe'
+.\\windows\\FoxGate.ps1 -Action Status -Program 'C:\\FoxOffice\\FoxOffice.exe'
+.\\windows\\FoxGate.ps1 -Action Remove -Program 'C:\\FoxOffice\\FoxOffice.exe'
 ```
 
 规则按规范化绝对路径的 SHA-256 前缀命名，安装幂等，移除只匹配本程序生成的两个名称。Windows 的 Block 规则优先于 Allow；规则由系统防火墙在启动阶段加载，不需要 FoxOffice 或第三方服务常驻。没有自制 `.sys`，因此不引入未签名驱动、内核内存破坏或自定义 callout 的蓝屏面。
+
+Status 只有在恰好存在一条 Inbound 和一条 Outbound 规则，且两条均启用、动作是 Block、Profile 为 Any、应用路径与请求路径一致时才报告 `Isolated = true`。该状态检查核对规则元数据，不验证 Windows Filtering Platform 的实际数据面效果；仍需在隔离测试机执行连接阻断与移除恢复测试。
 
 边界：修改或替换 exe 路径、以其他可执行文件代理流量、利用已有允许的系统服务或内核代理都不在该路径规则之外自动受控。规则不加密流量，也不审计内容。
 
@@ -29,7 +29,6 @@ make check
 sudo make install
 sudo /usr/local/sbin/foxgate install
 sudo /usr/local/sbin/foxgate status
-# 在进入 cgroup 后 exec，确保新 socket 归属于隔离 cgroup
 sudo /usr/local/sbin/foxgate run /usr/local/bin/foxoffice --help
 sudo /usr/local/sbin/foxgate remove
 ```
@@ -56,3 +55,13 @@ eBPF 只覆盖 IP 数据包，不阻止文件、剪贴板、打印、共享内�
 ## 许可证
 
 项目脚本与 C 源码采用 MIT。BPF 对象声明 GPL 许可证字符串以满足内核生态约定；clang、bpftool、Windows WFP 和系统工具均不是 FoxGate 自研成果。
+
+## Maintenance log
+
+### 2026-12-29 — Make Windows Status fail closed on mismatched rules
+
+- Changed `windows/FoxGate.ps1` so `Status` reports isolation only when exactly two matching rules form one enabled inbound and one enabled outbound Block rule, both apply to the requested executable path and use the Any profile. A pair of same-direction, disabled, Allow, wrong-profile, or wrong-program rules no longer produces a positive status.
+- Added `windows/test-status.ps1` with mocked NetSecurity query commands and cases for a valid pair plus malformed/mismatched pairs. The test does not create or modify firewall rules.
+- Added the regression script to the Windows GitHub Actions job.
+- Validation actually run in this editing session: repository source and existing workflow were inspected; the PowerShell regression script was not executed locally because a Windows PowerShell runtime is unavailable here. The workflow is configured to run it on Windows CI; no CI result is claimed yet.
+- Remaining risk: this metadata check does not prove effective WFP packet filtering, account for every possible policy-store interaction, or replace isolated-host IPv4/IPv6, loopback, reboot-persistence and removal-recovery tests.

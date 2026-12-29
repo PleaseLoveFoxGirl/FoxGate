@@ -21,9 +21,25 @@ function Assert-Administrator {
 function Get-Rules { return ,@(Get-NetFirewallRule -DisplayName $names -ErrorAction SilentlyContinue) }
 if ($Action -eq 'Status') {
     $rules = Get-Rules
-    if ($rules.Count -eq 0) { [pscustomobject]@{ Program = $fullPath; Isolated = $false; Rules = @() }; return }
-    $result = foreach ($rule in $rules) { $app = Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $rule; [pscustomobject]@{ Name = $rule.DisplayName; Enabled = [bool]$rule.Enabled; Direction = [string]$rule.Direction; Action = [string]$rule.Action; Profile = [string]$rule.Profile; Program = $app.Program } }
-    [pscustomobject]@{ Program = $fullPath; Isolated = ($rules.Count -eq 2); Rules = @($result) }; return
+    $result = foreach ($rule in $rules) {
+        try {
+            $app = Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $rule
+            [pscustomobject]@{ Name = $rule.DisplayName; Enabled = [bool]$rule.Enabled; Direction = [string]$rule.Direction; Action = [string]$rule.Action; Profile = [string]$rule.Profile; Program = $app.Program }
+        } catch {
+            [pscustomobject]@{ Name = $rule.DisplayName; Enabled = [bool]$rule.Enabled; Direction = [string]$rule.Direction; Action = [string]$rule.Action; Profile = [string]$rule.Profile; Program = $null }
+        }
+    }
+    $valid = ($rules.Count -eq 2 -and @($result).Count -eq 2)
+    $directions = @{}
+    foreach ($rule in @($result)) {
+        if ($rule.Name -notin $names -or -not $rule.Enabled -or $rule.Action -ne 'Block' -or $rule.Profile -ne 'Any' -or $rule.Program -ine $fullPath -or $rule.Direction -notin @('Inbound', 'Outbound') -or $directions.ContainsKey($rule.Direction)) {
+            $valid = $false
+            continue
+        }
+        $directions[$rule.Direction] = $true
+    }
+    $isolated = $valid -and $directions.ContainsKey('Inbound') -and $directions.ContainsKey('Outbound')
+    [pscustomobject]@{ Program = $fullPath; Isolated = [bool]$isolated; Rules = @($result) }; return
 }
 Assert-Administrator
 Import-Module NetSecurity
