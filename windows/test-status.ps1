@@ -2,10 +2,10 @@
 # Mock only the NetSecurity query commands; no firewall rules are changed.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$script:MockRules = @()
+$global:FoxGateMockRules = @()
 function global:Get-NetFirewallRule {
     param([string[]]$DisplayName, [string]$ErrorAction)
-    return @($script:MockRules | Where-Object { $DisplayName -contains $_.DisplayName })
+    return @($global:FoxGateMockRules | Where-Object { $DisplayName -contains $_.DisplayName })
 }
 function global:Get-NetFirewallApplicationFilter {
     param($AssociatedNetFirewallRule)
@@ -27,7 +27,7 @@ function New-MockRules {
 }
 function Assert-Status {
     param([string]$Label, [object[]]$Rules, [bool]$Expected)
-    $script:MockRules = @($Rules)
+    $global:FoxGateMockRules = @($Rules)
     $status = . (Join-Path $PSScriptRoot 'FoxGate.ps1') -Action Status -Program $program
     if ([bool]$status.Isolated -ne $Expected) {
         throw ($Label + ': expected Isolated=' + $Expected + ', got ' + $status.Isolated)
