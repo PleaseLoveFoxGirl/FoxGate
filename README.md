@@ -56,3 +56,13 @@ eBPF 只覆盖 IP 数据包，不阻止文件、剪贴板、打印、共享内�
 ## 许可证
 
 项目脚本与 C 源码采用 MIT。BPF 对象声明 GPL 许可证字符串以满足内核生态约定；clang、bpftool、Windows WFP 和系统工具均不是 FoxGate 自研成果。
+
+## Maintenance log
+
+### 2026-12-29 — Make Windows Status fail closed on mismatched rules
+
+- Changed `windows/FoxGate.ps1` so `Status` reports isolation only when exactly two matching rules form one enabled inbound and one enabled outbound Block rule, both apply to the requested executable path and use the Any profile. A pair of same-direction, disabled, Allow, wrong-profile, or wrong-program rules no longer produces a positive status.
+- Added `windows/test-status.ps1` with mocked NetSecurity query commands and cases for a valid pair plus malformed/mismatched pairs. The test does not create or modify firewall rules.
+- Added the regression script to the Windows GitHub Actions job.
+- Validation: the first CI attempt exposed a test-fixture scope error after the seven mocked regression cases had passed. The fixture was corrected to use global mock state. The corrected head commit `ddbc5332c9cb3133c53ba26357f1c3bc56f1bebd` was then validated by GitHub Actions runs [52416375621](https://github.com/PleaseLoveFoxGirl/FoxGate/actions/runs/52416375621) and [52416371938](https://github.com/PleaseLoveFoxGirl/FoxGate/actions/runs/52416371938): both Linux and Windows jobs completed successfully. The Linux job ran `make check && shellcheck foxgate`; the Windows job parsed the script, ran the seven mocked status cases, checked the CI runner status, and ran Install with `-WhatIf`. No local PowerShell run or WFP data-plane test is claimed.
+- Remaining risk: this metadata check does not prove effective WFP packet filtering, account for every possible policy-store interaction, or replace isolated-host IPv4/IPv6, loopback, reboot-persistence and removal-recovery tests.
